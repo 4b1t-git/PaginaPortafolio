@@ -10,6 +10,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/silkscreen": "^5.3.0",
     "motion": "^13.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
