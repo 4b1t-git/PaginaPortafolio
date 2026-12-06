@@ -10,8 +10,12 @@ function getInitialTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
+// Keep in sync with --bg in global.css and the inline script in index.html.
+const THEME_COLORS: Record<Theme, string> = { light: '#f0ead6', dark: '#0a0a0a' }
+
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
 }
 
 export function useTheme() {
