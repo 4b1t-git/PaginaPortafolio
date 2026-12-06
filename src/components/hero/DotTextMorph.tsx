@@ -19,13 +19,69 @@ type Sampled = {
   seed: number
 }
 
+// Silkscreen is drawn on an 8-pixel-per-em grid and its capitals are 5 font
+// pixels tall. Sizing the font so one font pixel spans a whole number of dot
+// cells, and sampling at cell centres, gives every stroke the same number of
+// dots instead of the ragged 1-or-2-dot edges of arbitrary sizes.
+const FONT_PIXELS_PER_EM = 8
+const CAP_HEIGHT_PX = 5
+const MEASURE_SIZE = 800
+const MIN_CELL = 3
+
+type Layout = {
+  /** Distance between dots, in CSS pixels. */
+  cell: number
+  /** Size of one font pixel, in CSS pixels; always a multiple of `cell`. */
+  unit: number
+}
+
+/**
+ * Picks one layout for every word, sized by the longest one, so the letters
+ * keep the same height when the word changes.
+ */
+function computeLayout(
+  words: string[],
+  font: string,
+  preferredCell: number,
+  width: number,
+  height: number,
+): Layout {
+  const ctx = document.createElement('canvas').getContext('2d')!
+  ctx.font = `${MEASURE_SIZE}px ${font}`
+  const unitAtMeasure = MEASURE_SIZE / FONT_PIXELS_PER_EM
+  let maxW = 0
+  let maxH = 0
+  for (const w of words) {
+    const m = ctx.measureText(w)
+    maxW = Math.max(maxW, (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / unitAtMeasure)
+    maxH = Math.max(maxH, (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / unitAtMeasure)
+  }
+  const maxUnit = Math.min(
+    (width * 0.92) / Math.max(maxW, 1),
+    (height * 0.8) / Math.max(maxH, CAP_HEIGHT_PX),
+  )
+  // Try 1-4 dots per font pixel and keep the combination that draws the
+  // largest letters. The grid may tighten to 70% of the preferred cell, not
+  // more, so the dotted look survives.
+  const minCell = Math.max(MIN_CELL, Math.ceil(preferredCell * 0.7))
+  let best: Layout = { cell: minCell, unit: minCell }
+  for (let dots = 1; dots <= 4; dots++) {
+    const c = Math.min(preferredCell, Math.floor(maxUnit / dots))
+    if (c < minCell) continue
+    const unit = c * dots
+    if (unit > best.unit || (unit === best.unit && c > best.cell)) best = { cell: c, unit }
+  }
+  return best
+}
+
 function sampleText(
   text: string,
   font: string,
-  cell: number,
+  layout: Layout,
   width: number,
   height: number,
 ): Sampled[] {
+  const { cell, unit } = layout
   const off = document.createElement('canvas')
   off.width = width
   off.height = height
@@ -33,25 +89,25 @@ function sampleText(
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = '#fff'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `${unit * FONT_PIXELS_PER_EM}px ${font}`
 
-  let size = Math.min((width / Math.max(text.length, 4)) * 1.6, height * 0.7)
-  ctx.font = `${size}px ${font}`
-  let metrics = ctx.measureText(text)
-  while (metrics.width > width * 0.92 && size > 12) {
-    size -= 4
-    ctx.font = `${size}px ${font}`
-    metrics = ctx.measureText(text)
-  }
-
-  ctx.fillText(text, width / 2, height / 2)
+  // Integer origin so glyph edges land on whole pixels and on the dot grid.
+  const m = ctx.measureText(text)
+  const visualW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight
+  const originX = Math.round((width - visualW) / 2 + m.actualBoundingBoxLeft)
+  const baseline = Math.round(height / 2 + (CAP_HEIGHT_PX * unit) / 2)
+  ctx.fillText(text, originX, baseline)
 
   const img = ctx.getImageData(0, 0, width, height).data
   const points: Sampled[] = []
-  for (let y = 0; y < height; y += cell) {
-    for (let x = 0; x < width; x += cell) {
-      const i = (y * width + x) * 4
+  const startX = ((originX % cell) + cell) % cell
+  const startY = ((baseline % cell) + cell) % cell
+  const probe = Math.floor(cell / 2)
+  for (let y = startY; y + probe < height; y += cell) {
+    for (let x = startX; x + probe < width; x += cell) {
+      const i = ((y + probe) * width + (x + probe)) * 4
       if (img[i] > 128) {
         points.push({
           x: x + cell / 2,
@@ -97,8 +153,11 @@ uniform int u_reduced;
 out float v_alpha;
 
 void main() {
-  float breathe = u_reduced == 1 ? 0.7 : sin(u_time * 1.6 + a_phase) * 0.5 + 0.5;
-  float flicker = u_reduced == 1 ? 1.0 : sin(u_time * 0.9 + a_phase * 1.7 + a_seed * 6.28) * 0.5 + 0.5;
+  // A soft light band sweeps left to right across the word; a small per-dot
+  // component keeps it organic without making the letters look noisy.
+  float wave = sin(u_time * 1.2 - a_pos.x * 0.012 + a_pos.y * 0.004) * 0.5 + 0.5;
+  float grain = sin(u_time * 0.8 + a_phase) * 0.5 + 0.5;
+  float glow = u_reduced == 1 ? 0.8 : mix(wave, grain, 0.2);
   float jx = u_reduced == 1 ? 0.0
     : (sin(u_time * 2.1 + a_phase * 3.1) + sin(u_time * 0.7 + a_seed * 9.0)) * u_idleAmp;
   float jy = u_reduced == 1 ? 0.0
@@ -106,9 +165,9 @@ void main() {
 
   float x = a_pos.x + jx;
   float y = a_pos.y + jy + u_offsetY;
-  float radius = u_dotRadius * (0.55 + breathe * 0.55);
+  float radius = u_dotRadius * (0.82 + glow * 0.22);
 
-  v_alpha = (0.35 + flicker * 0.65) * u_alphaMul;
+  v_alpha = (0.72 + glow * 0.28) * u_alphaMul;
 
   vec2 ndc = vec2((x / u_res.x) * 2.0 - 1.0, 1.0 - (y / u_res.y) * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
@@ -159,7 +218,7 @@ export default function DotTextMorph({
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // Amplitud de jitter idle reducida para mantener las letras legibles.
-    const idleAmp = 0.4
+    const idleAmp = 0.25
 
     const program = createProgram(gl, VERT, FRAG)
     const loc = {
@@ -243,7 +302,9 @@ export default function DotTextMorph({
     // swap y el seteo de morphStart se hacen en draw() con el `now` del RAF.
     let pendingNew: Sampled[] | null = null
     let pendingOut: Sampled[] | null = null
-    let effCell = cell
+    let layout: Layout = { cell, unit: cell }
+    let fontReady = false
+    let disposed = false
 
     function computeEffCell(w: number) {
       if (w < 480) return Math.max(3, Math.round(cell * 0.55))
@@ -252,6 +313,7 @@ export default function DotTextMorph({
     }
 
     function resize() {
+      if (!fontReady) return
       const r = wrap.getBoundingClientRect()
       width = Math.max(320, Math.floor(r.width))
       height = Math.max(120, Math.floor(r.height))
@@ -260,8 +322,8 @@ export default function DotTextMorph({
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
       gl!.viewport(0, 0, canvas.width, canvas.height)
-      effCell = computeEffCell(width)
-      currentDots = sampleText(words[wordIndex], font, effCell, width, height)
+      layout = computeLayout(words, font, computeEffCell(width), width, height)
+      currentDots = sampleText(words[wordIndex], font, layout, width, height)
       currentCount = upload(currentSet.buf, currentDots)
       outgoingCount = 0
       morphStart = -Infinity
@@ -272,7 +334,7 @@ export default function DotTextMorph({
     function nextWord() {
       wordIndex = (wordIndex + 1) % words.length
       pendingOut = currentDots
-      pendingNew = sampleText(words[wordIndex], font, effCell, width, height)
+      pendingNew = sampleText(words[wordIndex], font, layout, width, height)
     }
 
     function scheduleNext() {
@@ -324,7 +386,8 @@ export default function DotTextMorph({
       gl!.uniform2f(loc.u_res, width, height)
       gl!.uniform1f(loc.u_dpr, dpr)
       gl!.uniform1f(loc.u_time, time)
-      gl!.uniform1f(loc.u_dotRadius, dotRadius)
+      // Keep the dot-to-gap ratio constant when the grid tightens.
+      gl!.uniform1f(loc.u_dotRadius, (dotRadius * layout.cell) / cell)
       gl!.uniform1f(loc.u_idleAmp, idleAmp)
       gl!.uniform1i(loc.u_reduced, reduced ? 1 : 0)
       gl!.uniform3f(loc.u_color, fgCache[0], fgCache[1], fgCache[2])
@@ -332,7 +395,8 @@ export default function DotTextMorph({
       // outgoing: deriva hacia abajo + fade out
       if (morphing && outgoingCount) {
         const eOut = easeInOutQuint(progress)
-        drawSet(outgoingSet, outgoingCount, eOut * fallDistance, smoothstep(1 - progress))
+        const fall = reduced ? 0 : eOut * fallDistance
+        drawSet(outgoingSet, outgoingCount, fall, smoothstep(1 - progress))
       }
 
       // current: entra desde arriba + fade in
@@ -340,7 +404,7 @@ export default function DotTextMorph({
       let alphaIn = 1
       if (morphing) {
         const eIn = easeInOutQuint(progress)
-        offY = -fallDistance * (1 - eIn)
+        offY = reduced ? 0 : -fallDistance * (1 - eIn)
         alphaIn = smoothstep(progress)
       }
       drawSet(currentSet, currentCount, offY, alphaIn)
@@ -357,11 +421,23 @@ export default function DotTextMorph({
       { threshold: 0 },
     )
     io.observe(wrap)
-    resize()
-    scheduleNext()
     rafId = requestAnimationFrame(draw)
 
+    // Canvas text does not trigger a web font download, and sampling before
+    // Silkscreen arrives would bake the fallback font into the dots. Wait for
+    // it (bounded, so a failed font still shows the fallback).
+    const fontTimeout = new Promise((r) => setTimeout(r, 3000))
+    Promise.race([document.fonts.load(`16px ${font}`), fontTimeout])
+      .catch(() => {})
+      .then(() => {
+        if (disposed) return
+        fontReady = true
+        resize()
+        scheduleNext()
+      })
+
     return () => {
+      disposed = true
       cancelAnimationFrame(rafId)
       if (scheduled) clearTimeout(scheduled)
       ro.disconnect()
@@ -376,7 +452,7 @@ export default function DotTextMorph({
   }, [words, intervalMs, morphMs, font, cell, dotRadius, fallDistance])
 
   return (
-    <div ref={wrapRef} className={className} style={{ position: 'relative' }}>
+    <div ref={wrapRef} className={className} style={{ position: 'relative' }} aria-hidden>
       <canvas
         ref={canvasRef}
         style={{ display: 'block', width: '100%', height: '100%' }}
