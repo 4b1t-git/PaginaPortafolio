@@ -1,9 +1,13 @@
 import { useReveal } from '@/hooks/useReveal'
 import MagneticButton from '@/components/ui/MagneticButton'
 
+// Assembled at runtime so the address never appears as a plain string in the
+// bundle, which keeps naive email scrapers away.
+const email = ['4b1t2003', 'gmail.com'].join('@')
+
 const links = [
   { label: 'GitHub', href: 'https://github.com/4b1t-git' },
-  { label: 'Email', href: 'mailto:4b1t2003@gmail.com' },
+  { label: 'Email', href: `mailto:${email}` },
 ]
 
 export default function Contact() {
@@ -42,7 +46,7 @@ export default function Contact() {
           data-reveal-delay="0.15"
         >
           <MagneticButton
-            href="mailto:4b1t2003@gmail.com"
+            href={`mailto:${email}`}
             className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider text-[#0a0a0a]"
             style={{
               background:
