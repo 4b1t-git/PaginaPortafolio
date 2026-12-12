@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react'
+import { handleInPageLinkClick } from '@/lib/scroll'
 
 type Props = {
   href?: string
@@ -83,6 +84,7 @@ export default function MagneticButton({
       <a
         ref={ref as React.RefObject<HTMLAnchorElement>}
         href={href}
+        onClick={href.startsWith('#') ? handleInPageLinkClick : undefined}
         className={className}
         style={style}
         data-cursor="hover"

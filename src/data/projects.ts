@@ -27,19 +27,24 @@ export const projects: Project[] = [
     status: 'live',
   },
   {
+    id: 'linanaturals',
+    name: 'LinaNaturals',
+    description:
+      'Tienda para un emprendimiento de jabones botánicos: catálogo con stock, lanzamientos con cuenta regresiva, carrito y editor de inventario.',
+    url: 'https://4b1t-git.github.io/PaginaClienteJabones/',
+    embed: 'projects/jabones/index.html',
+    image: 'projects/jabones/preview.jpg',
+    stack: ['React', 'TypeScript', 'Vite'],
+    tags: ['ecommerce', 'web'],
+    year: 2026,
+    status: 'live',
+  },
+  {
     id: 'placeholder-1',
     name: 'Proyecto en construcción',
     description: 'Pronto verás aquí uno de mis trabajos.',
     stack: ['React', 'TypeScript', 'Tailwind'],
     tags: ['web'],
-    status: 'wip',
-  },
-  {
-    id: 'placeholder-2',
-    name: 'Proyecto en construcción',
-    description: 'Pronto verás aquí uno de mis trabajos.',
-    stack: ['Next.js', 'Node', 'Postgres'],
-    tags: ['ecommerce'],
     status: 'wip',
   },
   {
