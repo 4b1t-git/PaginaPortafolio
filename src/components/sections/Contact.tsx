@@ -17,7 +17,7 @@ export default function Contact() {
     <section
       ref={ref}
       id="contacto"
-      className="relative py-24 md:py-40 px-6 border-t border-current/10"
+      className="relative py-20 md:py-40 px-6 border-t border-current/10"
     >
       <div className="mx-auto max-w-5xl text-center">
         <span className="font-mono text-[11px] uppercase tracking-[0.3em] opacity-60" data-reveal>
@@ -47,7 +47,7 @@ export default function Contact() {
         >
           <MagneticButton
             href={`mailto:${email}`}
-            className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider text-[#0a0a0a]"
+            className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider text-[#0a0a0a] max-sm:w-full max-sm:max-w-xs"
             style={{
               background:
                 'linear-gradient(135deg, var(--color-accent-pink), var(--color-accent-lime))',
@@ -56,15 +56,18 @@ export default function Contact() {
             Enviar email →
           </MagneticButton>
 
-          {links.map((l) => (
-            <MagneticButton
-              key={l.href}
-              href={l.href}
-              className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider border border-current/30 hover:border-current/70 transition-colors"
-            >
-              {l.label} ↗
-            </MagneticButton>
-          ))}
+          {/* En móvil los enlaces secundarios comparten una fila bajo el CTA. */}
+          <div className="flex gap-3 max-sm:w-full max-sm:max-w-xs">
+            {links.map((l) => (
+              <MagneticButton
+                key={l.href}
+                href={l.href}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-current/30 px-7 py-3.5 font-mono text-sm uppercase tracking-wider transition-colors hover:border-current/70 max-sm:flex-1 max-sm:px-4"
+              >
+                {l.label} ↗
+              </MagneticButton>
+            ))}
+          </div>
         </div>
       </div>
     </section>

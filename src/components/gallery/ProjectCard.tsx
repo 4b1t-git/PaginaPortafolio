@@ -106,15 +106,28 @@ export default function ProjectCard({ project }: Props) {
     }
   }, [project.status, project.url])
 
+  // Si hay embed, el click va al preview local (con banner que enlaza al
+  // sitio real). Si no, al url externo.
+  const cardHref = project.embed
+    ? `${import.meta.env.BASE_URL}${project.embed}`
+    : project.url
+
+  const title = isPlaceholder ? 'En construcción' : project.name
+
+  // En móvil no hay hover: la tarjeta apila imagen + ficha siempre visible, y
+  // los proyectos sin imagen se reducen a una fila compacta. Desde md vuelve
+  // el formato 4:3 con la ficha superpuesta al pasar el cursor.
   const inner = (
     <article
-      onMouseEnter={() => setHover(true)}
+      // Un tap también dispara mouseenter; sin este filtro el tramado quedaría
+      // pegado sobre la imagen en pantallas táctiles.
+      onMouseEnter={() => setHover(window.matchMedia('(hover: hover)').matches)}
       onMouseLeave={() => setHover(false)}
-      className="group relative overflow-hidden rounded-3xl border border-current/10 bg-current/[0.03] aspect-[4/3] transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-current/30"
+      className="group relative overflow-hidden rounded-3xl border border-current/10 bg-current/[0.03] transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-current/30 md:aspect-[4/3]"
       data-cursor="hover"
     >
-      <div className="absolute inset-0 flex items-center justify-center">
-        {project.image ? (
+      {project.image ? (
+        <div className="relative aspect-[16/10] overflow-hidden md:absolute md:inset-0 md:aspect-auto">
           <img
             src={
               project.image.startsWith('http') || project.image.startsWith('/')
@@ -124,23 +137,67 @@ export default function ProjectCard({ project }: Props) {
             alt={project.name}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+            className="h-full w-full object-cover object-top transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 md:object-center"
           />
-        ) : (
-          <div className="flex flex-col items-center gap-3 opacity-60">
-            <div className="h-14 w-14 rounded-2xl border border-current/30 grid place-items-center">
-              <span className="font-display text-xl">⌗</span>
+          <DitherOverlay active={hover} />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-4 p-4 pr-20 md:hidden">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-current/30 opacity-60">
+              <span className="font-display text-lg">⌗</span>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.3em]">
-              {isPlaceholder ? 'En construcción' : project.name}
-            </span>
+            <div className="min-w-0">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-70">
+                {title}
+              </h3>
+              <p className="mt-1 truncate font-mono text-[11px] opacity-50">
+                {project.stack.join(' · ')}
+              </p>
+            </div>
           </div>
-        )}
-      </div>
 
-      <DitherOverlay active={hover} />
+          <div className="absolute inset-0 hidden items-center justify-center md:flex">
+            <div className="flex flex-col items-center gap-3 opacity-60">
+              <div className="h-14 w-14 rounded-2xl border border-current/30 grid place-items-center">
+                <span className="font-display text-xl">⌗</span>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.3em]">{title}</span>
+            </div>
+          </div>
+          <div className="absolute inset-0 max-md:hidden">
+            <DitherOverlay active={hover} />
+          </div>
+        </>
+      )}
 
-      <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-4 bg-gradient-to-t from-black/40 to-transparent text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
+      {project.image && (
+        <div className="p-5 md:hidden">
+          <h3 className="font-display text-lg uppercase tracking-wider">{project.name}</h3>
+          <p className="mt-2 font-mono text-xs leading-relaxed text-pretty opacity-70">
+            {project.description}
+          </p>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {project.stack.map((s) => (
+                <span
+                  key={s}
+                  className="rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider"
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+            {cardHref && (
+              <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.2em]">
+                Ver <span aria-hidden>→</span>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-4 bg-gradient-to-t from-black/40 to-transparent text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] max-md:hidden [@media(hover:none)]:opacity-100">
         <div>
           <h3 className="font-display text-lg uppercase tracking-wider">
             {project.name}
@@ -159,7 +216,11 @@ export default function ProjectCard({ project }: Props) {
         </div>
       </div>
 
-      <div className="absolute top-4 right-4 font-mono text-[10px] uppercase tracking-[0.2em]">
+      <div
+        className={`absolute right-4 top-4 font-mono text-[10px] uppercase tracking-[0.2em] ${
+          project.image ? '' : 'max-md:top-1/2 max-md:-translate-y-1/2'
+        }`}
+      >
         {project.status === 'wip' && (
           <span className="px-2 py-1 rounded-full bg-current/10 border border-current/20">
             WIP
@@ -173,12 +234,6 @@ export default function ProjectCard({ project }: Props) {
       </div>
     </article>
   )
-
-  // Si hay embed, el click va al preview local (con banner que enlaza al
-  // sitio real). Si no, al url externo.
-  const cardHref = project.embed
-    ? `${import.meta.env.BASE_URL}${project.embed}`
-    : project.url
 
   if (cardHref) {
     // Embed local → misma pestaña (es parte del portfolio).
