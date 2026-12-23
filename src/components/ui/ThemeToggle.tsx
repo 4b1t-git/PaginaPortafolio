@@ -32,13 +32,10 @@ export default function ThemeToggle() {
       onClick={toggle}
       className="group relative inline-flex h-9 w-16 shrink-0 [view-transition-name:theme-toggle] items-center overflow-hidden rounded-full border border-current/15 transition-[border-color,scale] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-current/40 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
     >
-      {/* Day sky: the brand gradient. Night sky: ink. They cross-fade. */}
+      {/* Day sky: solid accent lime. Night sky: ink. They cross-fade. */}
       <m.span
         aria-hidden
-        className="absolute inset-0"
-        style={{
-          background: 'linear-gradient(135deg, var(--color-accent-pink), var(--color-accent-lime))',
-        }}
+        className="absolute inset-0 bg-[var(--color-accent-lime)]"
         initial={false}
         animate={{ opacity: isDark ? 0 : 1 }}
         transition={{ duration: 0.6, ease: EASE }}

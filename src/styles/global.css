@@ -18,12 +18,17 @@
     color-scheme: light;
     --bg: 240 234 214;
     --fg: 10 10 10;
+    /* Primary button: ink on the cream theme, cream on the dark one. */
+    --cta: 10 10 10;
+    --cta-fg: 240 234 214;
   }
 
   :root[data-theme='dark'] {
     color-scheme: dark;
     --bg: 10 10 10;
     --fg: 245 245 243;
+    --cta: 240 234 214;
+    --cta-fg: 10 10 10;
   }
 
   html,

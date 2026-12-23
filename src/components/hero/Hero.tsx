@@ -1,6 +1,7 @@
 import DotTextMorph from '@/components/hero/DotTextMorph'
 import HeroDotMatrix from '@/components/hero/HeroDotMatrix'
 import MagneticButton from '@/components/ui/MagneticButton'
+import DotFill from '@/components/ui/DotFill'
 
 export default function Hero() {
   return (
@@ -29,14 +30,16 @@ export default function Hero() {
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3 md:mt-8">
           <MagneticButton
             href="#proyectos"
-            className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 font-mono text-sm uppercase tracking-wider text-[#0a0a0a] transition-shadow hover:shadow-[0_0_0_3px_rgba(232,255,107,0.35)] md:px-7"
-            style={{
-              background:
-                'linear-gradient(135deg, var(--color-accent-pink), var(--color-accent-lime))',
-            }}
+            className="group inline-flex items-center gap-2 rounded-full px-6 py-3.5 font-mono text-sm uppercase tracking-wider md:px-7 relative isolate overflow-hidden bg-[rgb(var(--cta))] text-[rgb(var(--cta-fg))] transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-[filled]:text-[#0a0a0a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--fg))]"
           >
+            <DotFill />
             Ver trabajos
-            <span aria-hidden>→</span>
+            <span
+              aria-hidden
+              className="transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1"
+            >
+              →
+            </span>
           </MagneticButton>
 
           <MagneticButton
