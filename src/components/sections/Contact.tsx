@@ -1,5 +1,6 @@
 import { useReveal } from '@/hooks/useReveal'
 import MagneticButton from '@/components/ui/MagneticButton'
+import DotFill from '@/components/ui/DotFill'
 
 // Assembled at runtime so the address never appears as a plain string in the
 // bundle, which keeps naive email scrapers away.
@@ -47,12 +48,9 @@ export default function Contact() {
         >
           <MagneticButton
             href={`mailto:${email}`}
-            className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider text-[#0a0a0a] max-sm:w-full max-sm:max-w-xs"
-            style={{
-              background:
-                'linear-gradient(135deg, var(--color-accent-pink), var(--color-accent-lime))',
-            }}
+            className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 font-mono text-sm uppercase tracking-wider max-sm:w-full max-sm:max-w-xs relative isolate overflow-hidden bg-[rgb(var(--cta))] text-[rgb(var(--cta-fg))] transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-[filled]:text-[#0a0a0a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--fg))]"
           >
+            <DotFill />
             Enviar email →
           </MagneticButton>
 
