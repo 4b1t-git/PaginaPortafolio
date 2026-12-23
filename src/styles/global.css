@@ -61,5 +61,28 @@
     background: var(--color-accent-lime);
     color: var(--color-fg);
   }
+
+  /* Theme change (useTheme.ts): the page cross-fades between light and dark
+     instead of snapping. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.7s;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* The switch runs its own sun-to-moon animation, so it is shown live rather
+     than cross-faded with a frozen copy of itself. */
+  ::view-transition-old(theme-toggle) {
+    display: none;
+  }
+
+  ::view-transition-new(theme-toggle) {
+    animation: none;
+  }
+
+  /* Keep the page clickable while it fades, so a second tap is not lost. */
+  ::view-transition {
+    pointer-events: none;
+  }
 }
 

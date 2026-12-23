@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useLayoutEffect, useState, useCallback } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Theme = 'light' | 'dark'
 const STORAGE_KEY = 'pp:theme'
@@ -18,10 +19,29 @@ function applyTheme(theme: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
 }
 
+/**
+ * Runs a theme change under a cross-fade of the whole page (see the
+ * `::view-transition` rules in global.css) so the screen does not flash from
+ * one extreme to the other. Falls back to an instant change where the View
+ * Transitions API is missing or the user asked for reduced motion.
+ */
+function withThemeTransition(update: () => void) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced || typeof document.startViewTransition !== 'function') {
+    update()
+    return
+  }
+  // The browser snapshots the page, runs the callback, then fades to the new
+  // state, so the DOM has to be up to date by the time the callback returns.
+  document.startViewTransition(() => flushSync(update))
+}
+
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme)
 
-  useEffect(() => {
+  // Layout effect: it must run inside the flushSync above, before the
+  // transition captures the new state.
+  useLayoutEffect(() => {
     applyTheme(theme)
     localStorage.setItem(STORAGE_KEY, theme)
   }, [theme])
@@ -38,11 +58,11 @@ export function useTheme() {
   }, [])
 
   const toggle = useCallback(() => {
-    setThemeState((t) => (t === 'light' ? 'dark' : 'light'))
+    withThemeTransition(() => setThemeState((t) => (t === 'light' ? 'dark' : 'light')))
   }, [])
 
   const setTheme = useCallback((t: Theme) => {
-    setThemeState(t)
+    withThemeTransition(() => setThemeState(t))
   }, [])
 
   return { theme, toggle, setTheme }
