@@ -56,8 +56,12 @@ function computeLayout(
     maxW = Math.max(maxW, (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / unitAtMeasure)
     maxH = Math.max(maxH, (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / unitAtMeasure)
   }
+  // Narrow screens use almost the full width: there the longest word decides
+  // the size, and a few extra pixels are the difference between one and two
+  // dots per font pixel.
+  const fill = width < 480 ? 0.97 : 0.92
   const maxUnit = Math.min(
-    (width * 0.92) / Math.max(maxW, 1),
+    (width * fill) / Math.max(maxW, 1),
     (height * 0.8) / Math.max(maxH, CAP_HEIGHT_PX),
   )
   // Try 1-4 dots per font pixel and keep the combination that draws the

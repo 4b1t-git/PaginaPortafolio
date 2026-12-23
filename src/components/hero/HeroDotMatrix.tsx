@@ -357,6 +357,9 @@ uniform sampler2D u_lum;
 uniform int u_invert;
 uniform float u_wavePos;   // >900 si la onda está inactiva
 uniform float u_waveEnv;
+uniform vec3 u_mtn;       // (base capa 0, base capa 1, escala) de las montañas
+uniform float u_heroH;    // alto del hero en px CSS; el lienzo puede seguir más abajo
+uniform vec2 u_fade;      // (inicio, fin) en px del desvanecido inferior
 
 out float v_alpha;
 
@@ -367,7 +370,7 @@ float layerHeight(float cx, float t, float amp, float freq, float phase, float s
   float a = sin(cx * freq + phase + t * speed);
   float b = sin(cx * freq * 1.7 + phase * 0.5 + t * speed * 0.6);
   float w = (a + 0.5 * b) / 1.5;
-  return u_res.y * base - amp * w;
+  return u_heroH * base - amp * w;
 }
 
 void main() {
@@ -375,14 +378,22 @@ void main() {
   float cx = a_cell.x * cell + cell * 0.5;
   float cy = a_cell.y * cell + cell * 0.5;
 
+  // Desvanecido inferior: en vez de cortarse en el borde del hero, el campo
+  // pierde densidad y tamaño de punto (igual que en la cresta de las montañas)
+  // hasta disolverse sobre el inicio de la sección siguiente.
+  float fadeOut = 1.0 - smoothstep(u_fade.x, u_fade.y, cy);
+
   float l = 0.0;
   if (u_mode == 0) {
     float density = 0.0;
-    float sh0 = layerHeight(cx, u_time, 110.0, 0.0029, 1.3, 0.24, 0.62);
-    if (cy > sh0) { float into = min(1.0, (cy - sh0) / 220.0); density += 0.8 * (0.25 + 0.75 * into); }
-    float sh1 = layerHeight(cx, u_time, 150.0, 0.0022, 2.8, 0.16, 0.78);
-    if (cy > sh1) { float into = min(1.0, (cy - sh1) / 220.0); density += 1.0 * (0.25 + 0.75 * into); }
-    density = min(1.0, density);
+    // u_mtn.z escala la silueta completa (alto, ancho y degradado) para que
+    // en pantallas angostas se vean cerros y no una sola pendiente.
+    float ms = u_mtn.z;
+    float sh0 = layerHeight(cx, u_time, 110.0 * ms, 0.0029 / ms, 1.3, 0.24, u_mtn.x);
+    if (cy > sh0) { float into = min(1.0, (cy - sh0) / (220.0 * ms)); density += 0.8 * (0.25 + 0.75 * into); }
+    float sh1 = layerHeight(cx, u_time, 150.0 * ms, 0.0022 / ms, 2.8, 0.16, u_mtn.y);
+    if (cy > sh1) { float into = min(1.0, (cy - sh1) / (220.0 * ms)); density += 1.0 * (0.25 + 0.75 * into); }
+    density = min(1.0, density) * fadeOut;
     if (density < 0.04 || a_hash > density + 0.18) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       gl_PointSize = 0.0;
@@ -393,6 +404,7 @@ void main() {
   } else {
     l = texture(u_lum, vec2(cx / u_res.x, cy / u_res.y)).r;
     if (u_invert == 1) l = 1.0 - l;
+    l *= fadeOut;
     if (l < 0.05) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       gl_PointSize = 0.0;
@@ -448,6 +460,18 @@ void main() {
   outColor = vec4(u_color, v_alpha * aa);
 }
 `
+
+// Fracción final del hero donde empieza el desvanecido inferior; termina en el
+// borde del lienzo, que sobresale `--hero-bleed` sobre la sección siguiente.
+const FADE_INSIDE_HERO = 0.12
+
+/**
+ * Posición y escala de las montañas: [base capa 0, base capa 1, escala].
+ * En móvil bajan y se achican para dejar el texto del hero sobre fondo limpio.
+ */
+function mountainLayout(width: number): [number, number, number] {
+  return width < 640 ? [0.74, 0.88, 0.5] : [0.62, 0.78, 1]
+}
 
 // ───────── Componente ─────────
 
@@ -551,6 +575,9 @@ export default function HeroDotMatrix({ className }: Props) {
       u_invert: gl.getUniformLocation(program, 'u_invert'),
       u_wavePos: gl.getUniformLocation(program, 'u_wavePos'),
       u_waveEnv: gl.getUniformLocation(program, 'u_waveEnv'),
+      u_mtn: gl.getUniformLocation(program, 'u_mtn'),
+      u_heroH: gl.getUniformLocation(program, 'u_heroH'),
+      u_fade: gl.getUniformLocation(program, 'u_fade'),
       u_color: gl.getUniformLocation(program, 'u_color'),
     }
 
@@ -594,6 +621,9 @@ export default function HeroDotMatrix({ className }: Props) {
     let visible = true
     let geomMtn = false
 
+    let mtn = mountainLayout(width)
+    let heroH = 0
+
     function buildGeometry() {
       const cfg = cfgRef.current
       const cell = Math.max(2, cfg.cell)
@@ -603,11 +633,12 @@ export default function HeroDotMatrix({ className }: Props) {
       geomCell = cell
       geomMtn = isMtn
       // En modo montañas las filas superiores nunca encienden: la silueta
-      // más alta (capa 0) queda sobre height*0.62 - 110. Saltarlas evita
-      // ejecutar el vertex shader para puntos que siempre se descartan.
+      // más alta (capa 0) queda sobre height*base - 110*escala. Saltarlas
+      // evita ejecutar el vertex shader para puntos que siempre se descartan.
+      mtn = mountainLayout(width)
       let startRow = 0
       if (isMtn) {
-        const topLit = height * 0.62 - 110 - (cell * 2 + 16)
+        const topLit = heroH * mtn[0] - 110 * mtn[2] - (cell * 2 + 16)
         startRow = Math.max(0, Math.floor(topLit / cell))
       }
       count = cols * (rows - startRow)
@@ -632,6 +663,10 @@ export default function HeroDotMatrix({ className }: Props) {
       const r = wrap.getBoundingClientRect()
       width = Math.max(320, Math.floor(r.width))
       height = Math.max(120, Math.floor(r.height))
+      // El contenedor sobresale por debajo del hero (--hero-bleed). Las
+      // montañas se siguen ubicando respecto del alto del hero, no del lienzo.
+      const hero = wrap.parentElement?.getBoundingClientRect().height ?? height
+      heroH = Math.min(height, Math.max(120, Math.floor(hero)))
       canvas.width = Math.floor(width * dpr)
       canvas.height = Math.floor(height * dpr)
       canvas.style.width = `${width}px`
@@ -736,6 +771,9 @@ export default function HeroDotMatrix({ className }: Props) {
       gl!.uniform1i(loc.u_invert, cfg.invertLuminance ? 1 : 0)
       gl!.uniform1f(loc.u_wavePos, wavePos)
       gl!.uniform1f(loc.u_waveEnv, waveEnv)
+      gl!.uniform3f(loc.u_mtn, mtn[0], mtn[1], mtn[2])
+      gl!.uniform1f(loc.u_heroH, heroH)
+      gl!.uniform2f(loc.u_fade, heroH * (1 - FADE_INSIDE_HERO), height)
       gl!.uniform3f(loc.u_color, (dotRgb[0] || 0) / 255, (dotRgb[1] || 0) / 255, (dotRgb[2] || 0) / 255)
       gl!.activeTexture(gl!.TEXTURE0)
       gl!.bindTexture(gl!.TEXTURE_2D, lumTex)
@@ -789,7 +827,12 @@ export default function HeroDotMatrix({ className }: Props) {
       <div
         ref={wrapRef}
         className={className}
-        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}
+        style={{
+          position: 'absolute',
+          inset: '0 0 calc(-1 * var(--hero-bleed, 0px)) 0',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
         aria-hidden
       >
         <canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%' }} />

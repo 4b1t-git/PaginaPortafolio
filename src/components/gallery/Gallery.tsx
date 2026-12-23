@@ -15,10 +15,10 @@ export default function Gallery() {
   return (
     <section
       id="proyectos"
-      className="relative py-24 md:py-32 px-6 border-t border-current/10"
+      className="relative px-6 pb-16 pt-20 md:py-32"
     >
       <div className="mx-auto max-w-7xl">
-        <header className="mb-12 md:mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <header className="mb-8 md:mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <span className="font-mono text-[11px] uppercase tracking-[0.3em] opacity-60">
               ⌗ 01 — Proyectos
@@ -26,7 +26,7 @@ export default function Gallery() {
             <h2 className="mt-3 font-display text-3xl md:text-5xl uppercase tracking-wider">
               Trabajo seleccionado
             </h2>
-            <p className="mt-4 max-w-xl font-mono text-sm opacity-70">
+            <p className="mt-4 max-w-xl font-mono text-sm text-pretty opacity-70">
               Galería de proyectos. Pronto se irán sumando los enlaces a las páginas
               entregadas.
             </p>
@@ -39,7 +39,7 @@ export default function Gallery() {
                 onClick={() => setActive(t)}
                 aria-pressed={active === t}
                 data-cursor="hover"
-                className={`relative isolate overflow-hidden font-mono text-[11px] uppercase tracking-[0.2em] px-3.5 py-2 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+                className={`relative isolate overflow-hidden font-mono text-[11px] uppercase tracking-[0.2em] px-3.5 py-2 max-md:py-2.5 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
                   active === t
                     ? 'border-current'
                     : 'border-current/20 hover:border-current/60'
@@ -65,7 +65,7 @@ export default function Gallery() {
           </div>
         </header>
 
-        <div className="relative grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
+        <div className="relative grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           <AnimatePresence mode="popLayout" initial={false}>
             {visible.map((p) => (
               <m.div
